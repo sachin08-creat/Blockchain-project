@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BlockCert — Blockchain Certificate Verification</title>
+<style>
+  :root{
+    --bg:#080c17;
+    --panel:#0f1729;
+    --panel-2:#131d33;
+    --line:#1e2b47;
+    --txt:#e6ecf8;
+    --muted:#8fa0bf;
+    --accent:#4f8cff;
+    --accent-2:#22d3ee;
+    --ok:#34d399;
+    --bad:#f87171;
+    --warn:#fbbf24;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    background:
+      radial-gradient(1100px 600px at 8% -10%, rgba(79,140,255,.20), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(34,211,238,.14), transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent-2)}
+  .wrap{max-width:1240px;margin:0 auto;padding:26px 20px 60px}
+
+  /* ---------- header ---------- */
+  header.top{
+    display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;
+    padding:18px 20px;margin-bottom:20px;
+    background:linear-gradient(180deg, rgba(19,29,51,.92), rgba(15,23,41,.72));
+    border:1px solid var(--line);border-radius:18px;
+    box-shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  .brand{display:flex;gap:14px;align-items:center}
+  .logo{
+    width:46px;height:46px;border-radius:13px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#04101f;font-weight:900;font-size:20px;
+    box-shadow:0 8px 24px rgba(79,140,255,.45);
+  }
+  .brand h1{margin:0;font-size:19px;letter-spacing:.2px}
+  .brand p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;
+    padding:8px 13px;min-width:92px;
+  }
+  .stat b{display:block;font-family:var(--mono);font-size:15px;color:#fff}
+  .stat span{font-size:10.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted)}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:388px 1fr;gap:20px;align-items:start}
+  @media (max-width:940px){ .grid{grid-template-columns:1fr} }
+
+  .panel{
+    background:linear-gradient(180deg, rgba(19,29,51,.86), rgba(15,23,41,.86));
+    border:1px solid var(--line);border-radius:16px;padding:18px;
+    box-shadow:0 10px 30px rgba(0,0,0,.28);
+  }
+  .panel + .panel{margin-top:18px}
+  .panel h2{
+    margin:0 0 14px;font-size:13px;text-transform:uppercase;letter-spacing:1.2px;
+    color:var(--muted);display:flex;align-items:center;gap:8px;
+  }
+  .panel h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2)}
+
+  label{display:block;font-size:11.5px;color:var(--muted);margin:0 0 5px;letter-spacing:.4px}
+  input{
+    width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+    background:#0b1322;color:var(--txt);font-size:13.5px;outline:none;
+    transition:border-color .15s, box-shadow .15s;font-family:inherit;
+  }
+  input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,140,255,.16)}
+  .field{margin-bottom:11px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+
+  button{
+    font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
+    border-radius:10px;border:1px solid transparent;padding:11px 14px;
+    transition:transform .08s, filter .15s, background .15s;color:#06101f;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    width:100%;
+  }
+  button:hover{filter:brightness(1.07)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  button.ghost{
+    background:#101b30;color:var(--txt);border-color:var(--line);font-weight:600;
+  }
+  button.ghost:hover{border-color:var(--accent);background:#132039}
+  button.danger{background:linear-gradient(135deg,#ef4444,#f97316);color:#1a0a05}
+  .btnstack{display:grid;gap:9px}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.55;margin:10px 0 0}
+
+  /* ---------- chain ---------- */
+  .chain-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;flex-wrap:wrap}
+  .chain-head h2{margin:0;font-size:15px}
+  .legend{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+
+  #chain{display:flex;flex-direction:column;gap:0}
+
+  .block{
+    position:relative;border:1px solid var(--line);border-radius:14px;
+    background:linear-gradient(180deg,#111c31,#0d1526);padding:14px 16px;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .block.valid{border-color:rgba(52,211,153,.42)}
+  .block.invalid{border-color:rgba(248,113,113,.65);box-shadow:0 0 0 1px rgba(248,113,113,.22), 0 10px 30px rgba(248,113,113,.10)}
+  .block.genesis{background:linear-gradient(180deg,#101a2e,#0c1424)}
+  .block.untrusted{border-color:rgba(251,191,36,.5);box-shadow:0 0 0 1px rgba(251,191,36,.14)}
+  .block.mining{border-color:var(--warn);box-shadow:0 0 0 1px rgba(251,191,36,.3)}
+
+  .b-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .b-idx{
+    font-family:var(--mono);font-size:12px;font-weight:700;color:#04101f;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    padding:3px 9px;border-radius:7px;
+  }
+  .block.genesis .b-idx{background:#1f2f4d;color:#9fb7dd}
+  .b-title{font-size:13.5px;font-weight:600}
+  .badge{
+    margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.7px;
+    padding:3px 9px;border-radius:999px;text-transform:uppercase;
+  }
+  .badge.ok{background:rgba(52,211,153,.14);color:var(--ok);border:1px solid rgba(52,211,153,.35)}
+  .badge.bad{background:rgba(248,113,113,.14);color:var(--bad);border:1px solid rgba(248,113,113,.4)}
+  .badge.mine{background:rgba(251,191,36,.14);color:var(--warn);border:1px solid rgba(251,191,36,.4)}
+
+  .b-data{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:12.5px;margin-bottom:10px}
+  .b-data div{display:flex;gap:6px;min-width:0}
+  .b-data .k{color:var(--muted);flex:0 0 auto}
+  .b-data .v{color:#dbe6f7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .b-data .v.tampered{color:var(--bad);font-weight:700}
+
+  .hashline{
+    display:grid;grid-template-columns:74px 1fr;gap:4px 10px;
+    font-family:var(--mono);font-size:11.5px;
+  }
+  .hashline .k{color:var(--muted)}
+  .hashline .v{color:#a9c1e6;word-break:break-all;line-height:1.45}
+  .hashline .v.h{color:var(--accent-2)}
+  .hashline .v.broken{color:var(--bad)}
+
+  .connector{
+    height:26px;display:grid;place-items:center;position:relative;
+  }
+  .connector::before{
+    content:"";position:absolute;top:0;bottom:0;width:2px;
+    background:linear-gradient(180deg, rgba(79,140,255,.6), rgba(34,211,238,.25));
+  }
+  .connector span{
+    position:relative;z-index:1;background:#0b1220;border:1px solid var(--line);
+    border-radius:999px;padding:1px 8px;font-size:9.5px;color:var(--muted);
+    font-family:var(--mono);letter-spacing:.5px;
+  }
+
+  /* ---------- banner / toast ---------- */
+  #banner{display:none;margin-bottom:14px;border-radius:12px;padding:12px 15px;font-size:13px;line-height:1.5;border:1px solid}
+  #banner.show{display:block}
+  #banner.ok{background:rgba(52,211,153,.10);border-color:rgba(52,211,153,.45);color:#a7f3d0}
+  #banner.bad{background:rgba(248,113,113,.10);border-color:rgba(248,113,113,.5);color:#fecaca}
+  #banner.info{background:rgba(79,140,255,.10);border-color:rgba(79,140,255,.45);color:#c7dbff}
+
+  /* ---------- concepts ---------- */
+  .concepts{margin-top:22px}
+  .concepts h2{font-size:14px;margin:0 0 12px;letter-spacing:.3px}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
+  .card{
+    background:linear-gradient(180deg,#111c31,#0d1526);border:1px solid var(--line);
+    border-radius:13px;padding:13px 14px;
+  }
+  .card h3{margin:0 0 6px;font-size:12.5px;color:var(--accent-2);letter-spacing:.2px}
+  .card p{margin:0;font-size:12px;color:var(--muted);line-height:1.6}
+
+  .verify-result{margin-top:12px}
+  .vcard{border-radius:12px;padding:13px 14px;font-size:13px;border:1px solid}
+  .vcard.good{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.45)}
+  .vcard.bad{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.5)}
+  .vcard .t{font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:7px}
+  .vcard .m{font-family:var(--mono);font-size:11px;color:var(--muted);word-break:break-all;line-height:1.55}
+  footer{margin-top:34px;text-align:center;font-size:11.5px;color:#5d6e8c;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#04101f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg></div>
+      <div>
+        <h1>BlockCert — Blockchain Certificate Verification</h1>
+        <p>Mini blockchain (SHA‑256 + Proof‑of‑Work) running entirely in your browser</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sBlocks">0</b><span>Blocks</span></div>
+      <div class="stat"><b id="sDiff">3</b><span>Difficulty</span></div>
+      <div class="stat"><b id="sHashes">0</b><span>Hashes tried</span></div>
+      <div class="stat"><b id="sState">—</b><span>Chain status</span></div>
+    </div>
+  </header>
+
+  <div id="banner"></div>
+
+  <div class="grid">
+
+    <!-- ============ LEFT CONTROLS ============ -->
+    <div>
+      <section class="panel">
+        <h2><span class="dot"></span>Issue a Certificate (new block)</h2>
+        <form id="issueForm" autocomplete="off">
+          <div class="row2">
+            <div class="field">
+              <label for="certId">Certificate ID</label>
+              <input id="certId" placeholder="CERT-1001" required />
+            </div>
+            <div class="field">
+              <label for="student">Student name</label>
+              <input id="student" placeholder="Aarav Sharma" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="course">Course / Programme</label>
+            <input id="course" placeholder="B.Tech CSE — Blockchain Lab" required />
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="issuer">Issuer</label>
+              <input id="issuer" placeholder="Poornima University" required />
+            </div>
+            <div class="field">
+              <label for="grade">Grade</label>
+              <input id="grade" placeholder="A+" required />
+            </div>
+          </div>
+          <button id="mineBtn" type="submit">Mine &amp; add block →</button>
+          <p class="hint">The block is only accepted when its hash starts with <code id="diffHint">000</code>
+          (Proof‑of‑Work). The miner races through thousands of nonces to find it.</p>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2><span class="dot"></span>Verify a Certificate</h2>
+        <div class="field">
+          <label for="q">Certificate ID</label>
+          <input id="q" placeholder="CERT-1001" />
+        </div>
+        <button class="ghost" id="verifyCertBtn">🔍 Verify against the ledger</button>
+        <div class="verify-result" id="verifyResult"></div>
+      </section>
+
+      <section class="panel">
+        <h2><span class="dot"></span>Attack &amp; Integrity Lab</h2>
+        <div class="btnstack">
+          <button class="ghost" id="validateBtn">✅ Validate whole chain</button>
+          <button class="danger" id="tamperBtn">💥 Tamper with an old block</button>
+          <button class="ghost" id="restoreBtn">↩ Restore from backup</button>
+          <button class="ghost" id="resetBtn">⟲ Reset chain</button>
+        </div>
+        <p class="hint">Tampering edits a stored record <em>without</em> re‑mining it. Its hash no longer matches its
+        data, the next block's link no longer matches the real hash, and everything above is marked UNTRUSTED —
+        blockchain <strong>immutability</strong> in action.</p>
+      </section>
+    </div>
+
+    <!-- ============ RIGHT: CHAIN ============ -->
+    <div>
+      <section class="panel">
+        <div class="chain-head">
+          <h2><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg> The Ledger (newest block on top)</h2>
+          <div class="legend">hash = SHA‑256(index | timestamp | data | prevHash | nonce)</div>
+        </div>
+        <div id="chain"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ============ CONCEPTS ============ -->
+  <section class="concepts">
+    <h2>📚 Blockchain concepts implemented in this project</h2>
+    <div class="cgrid">
+      <div class="card">
+        <h3>1. Cryptographic hashing (SHA‑256)</h3>
+        <p>Every block is fingerprinted with SHA‑256, hand‑written in JavaScript (no libraries). One changed
+        character produces a completely different 64‑character hash.</p>
+      </div>
+      <div class="card">
+        <h3>2. Block structure</h3>
+        <p>Each block stores index, timestamp, transaction data, previous block hash, nonce and its own hash —
+        exactly the fields used in Bitcoin‑style chains.</p>
+      </div>
+      <div class="card">
+        <h3>3. Chain linking → immutability</h3>
+        <p>Block N embeds the hash of block N‑1. Changing an old block breaks every block after it, so tampering
+        is instantly detectable.</p>
+      </div>
+      <div class="card">
+        <h3>4. Proof‑of‑Work mining</h3>
+        <p>A block is valid only if its hash begins with a fixed number of zeros. Finding the nonce is expensive;
+        verifying it is instant (asymmetric cost).</p>
+      </div>
+      <div class="card">
+        <h3>5. Genesis block &amp; validation</h3>
+        <p>The chain starts from a hard‑coded genesis block. The validator re‑computes every hash, checks each
+        prev‑hash link and re‑checks the PoW.</p>
+      </div>
+      <div class="card">
+        <h3>6. Real use case: certificate verification</h3>
+        <p>Universities issue degrees on‑chain. Anyone can verify a certificate ID against the ledger — no
+        central database to trust, forged certificates fail validation.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    BlockCert · Mini blockchain demo — single HTML file, zero dependencies.<br />
+    Data lives in browser memory, so a page reload starts a fresh chain.
+  </footer>
+</div>
+
+<script>
+/* =========================================================================
+   1. SHA-256 — pure JavaScript implementation (bytes in → hex out)
+   ========================================================================= */
+const sha256 = (function () {
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  const H0 = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+  return function hash(msg) {
+    // --- UTF-8 encode (handles multi-byte characters such as ₹ or Hindi text) ---
+    const bytes = [];
+    for (let i = 0; i < msg.length; i++) {
+      let c = msg.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) { bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c < 0xd800 || c >= 0xe000) {
+        bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      } else {
+        i++;
+        c = 0x10000 + (((c & 0x3ff) << 10) | (msg.charCodeAt(i) & 0x3ff));
+        bytes.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      }
+    }
+    // --- padding: 0x80, zeros, then 64-bit length ---
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0x00);
+    bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+
+    // --- process each 512-bit chunk ---
+    let h = H0.slice();
+    const w = new Uint32Array(64);
+    for (let off = 0; off < bytes.length; off += 64) {
+      for (let i = 0; i < 16; i++) {
+        const j = off + i * 4;
+        w[i] = (bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3];
+      }
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h = [
+        (h[0] + a) >>> 0, (h[1] + b) >>> 0, (h[2] + c) >>> 0, (h[3] + d) >>> 0,
+        (h[4] + e) >>> 0, (h[5] + f) >>> 0, (h[6] + g) >>> 0, (h[7] + hh) >>> 0
+      ];
+    }
+    return h.map(x => x.toString(16).padStart(8, '0')).join('');
+  };
+})();
+
+/* =========================================================================
+   2. Blockchain core
+   ========================================================================= */
+const DIFFICULTY = 3;              // number of leading hex zeros required
+const TARGET = '0'.repeat(DIFFICULTY);
+const GENESIS_PREV = '0'.repeat(64);
+
+let chain = [];        // the ledger
+let backup = null;     // pristine copy used by "restore from backup"
+let hashesTried = 0;
+let busy = false;
+
+/** Canonical string that gets hashed. Key order is fixed on purpose. */
+function blockPayload(b) {
+  const d = b.data;
+  return [
+    b.index,
+    b.timestamp,
+    d.certId, d.student, d.course, d.issuer, d.grade,
+    b.prevHash,
+    b.nonce
+  ].join('|');
+}
+
+const computeHash = (b) => sha256(blockPayload(b));
+
+function makeBlock(index, data, prevHash) {
+  return {
+    index,
+    timestamp: new Date().toISOString(),
+    data,
+    prevHash,
+    nonce: 0,
+    hash: ''
+  };
+}
+
+/** Proof-of-Work: brute-force the nonce until hash starts with TARGET. */
+async function mine(block, onProgress) {
+  block.nonce = 0;
+  let tried = 0;
+  for (;;) {
+    const h = sha256(blockPayload(block));
+    tried++; hashesTried++;
+    if (h.startsWith(TARGET)) {
+      block.hash = h;
+      block.nonce = block.nonce;
+      if (onProgress) onProgress(tried, block.nonce, h);
+      return tried;
+    }
+    block.nonce++;
+    // yield to the browser every 1500 attempts so the UI keeps animating
+    if (tried % 1500 === 0) {
+      if (onProgress) onProgress(tried, block.nonce, h);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+}
+
+/* ---------- validation ---------- */
+function validateChain() {
+  const issues = [];
+  let brokenFrom = -1;
+  for (let i = 0; i < chain.length; i++) {
+    const b = chain[i];
+    const recomputed = computeHash(b);
+
+    if (recomputed !== b.hash) {
+      if (brokenFrom === -1) brokenFrom = i;
+      issues.push(`Block #${b.index}: stored hash does not match its data → record was tampered with.`);
+    }
+    if (!recomputed.startsWith(TARGET)) {
+      issues.push(`Block #${b.index}: hash does not satisfy Proof-of-Work (no leading ${TARGET}).`);
+    }
+    if (i === 0) {
+      if (b.prevHash !== GENESIS_PREV) issues.push('Genesis block: prevHash is not the zero hash.');
+    } else {
+      // Validate the link against the PRECEDING BLOCK'S RECOMPUTED hash, not the hash
+      // stored in it. That is what a real node does — so a tampered block invalidates
+      // itself AND every block that was chained after it.
+      const prevReal = computeHash(chain[i - 1]);
+      if (b.prevHash !== prevReal) {
+        if (brokenFrom === -1) brokenFrom = i;
+        issues.push(`Block #${b.index}: prevHash does not match the real hash of block #${i - 1} → chain link broken.`);
+      }
+    }
+  }
+  // Anything sitting after the first broken block can no longer be proven, even if its
+  // own fields look fine — in a real node the whole suffix of the chain is rejected.
+  if (brokenFrom !== -1 && brokenFrom < chain.length - 1) {
+    issues.push(`Blocks #${brokenFrom + 1}–#${chain.length - 1} sit on top of a broken block, so they can no longer be trusted.`);
+  }
+  return { valid: issues.length === 0, issues, brokenFrom };
+}
+
+/* =========================================================================
+   3. UI
+   ========================================================================= */
+const $ = (id) => document.getElementById(id);
+
+function banner(kind, html) {
+  const el = $('banner');
+  el.className = 'show ' + kind;
+  el.innerHTML = html;
+}
+function clearBanner() { $('banner').className = ''; }
+
+function short(h, n = 20) {
+  if (!h) return '—';
+  return h.length <= n * 2 ? h : h.slice(0, n) + '…' + h.slice(-8);
+}
+function shortHashTail(h) { return h ? '…' + h.slice(-10) : '—'; }
+
+function renderChain() {
+  const box = $('chain');
+  box.innerHTML = '';
+  const { valid, issues, brokenFrom } = validateChain();
+
+  // newest first
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const b = chain[i];
+    const recomputed = computeHash(b);
+    const selfOk = recomputed === b.hash;
+    const powOk = recomputed.startsWith(TARGET);
+    const linkOk = i === 0 ? b.prevHash === GENESIS_PREV : b.prevHash === computeHash(chain[i - 1]);
+    const ok = selfOk && powOk && linkOk;
+    // a block that is individually fine but chained after a broken block is untrusted
+    const state = ok ? (brokenFrom !== -1 && i > brokenFrom ? 'untrusted' : 'valid') : 'invalid';
+
+    const el = document.createElement('div');
+    el.className = 'block ' + state + (i === 0 ? ' genesis' : '');
+    el.id = 'block-' + b.index;
+
+    const tamperedNote = !selfOk
+      ? '<span class="v tampered">⚠ modified (hash mismatch)</span>'
+      : `<span class="v">${esc(b.data.student)}</span>`;
+
+    el.innerHTML = `
+      <div class="b-head">
+        <span class="b-idx">#${b.index}</span>
+        <span class="b-title">${i === 0 ? 'Genesis Block' : 'Certificate Block'}</span>
+        <span class="badge ${state === 'valid' ? 'ok' : state === 'untrusted' ? 'mine' : 'bad'}">${state}</span>
+      </div>
+      <div class="b-data">
+        <div><span class="k">Cert ID</span><span class="v">${esc(b.data.certId)}</span></div>
+        <div><span class="k">Grade</span><span class="v">${esc(b.data.grade)}</span></div>
+        <div><span class="k">Student</span>${tamperedNote}</div>
+        <div><span class="k">Issuer</span><span class="v">${esc(b.data.issuer)}</span></div>
+        <div style="grid-column:1/-1"><span class="k">Course</span><span class="v">${esc(b.data.course)}</span></div>
+      </div>
+      <div class="hashline">
+        <span class="k">hash</span><span class="v h ${selfOk ? '' : 'broken'}">${b.hash}</span>
+        <span class="k">prevHash</span><span class="v ${linkOk ? '' : 'broken'}">${b.prevHash}</span>
+        <span class="k">nonce</span><span class="v">${b.nonce}</span>
+        <span class="k">time</span><span class="v">${new Date(b.timestamp).toLocaleString()}</span>
+      </div>`;
+
+    if (i !== 0) {
+      const c = document.createElement('div');
+      c.className = 'connector';
+      c.innerHTML = '<span>prevHash = hash of block below</span>';
+      box.appendChild(c);
+    }
+    box.appendChild(el);
+  }
+
+  $('sBlocks').textContent = chain.length;
+  $('sHashes').textContent = hashesTried.toLocaleString();
+  $('sDiff').textContent = DIFFICULTY;
+  const st = $('sState');
+  st.textContent = valid ? 'VALID' : 'BROKEN';
+  st.style.color = valid ? 'var(--ok)' : 'var(--bad)';
+
+  if (!valid) {
+    banner('bad', `<strong>⛔ Chain integrity check failed.</strong><br>${
+      issues.slice(0, 4).map(e => '• ' + esc(e)).join('<br>')
+    }${issues.length > 4 ? `<br>• …and ${issues.length - 4} more.` : ''}`);
+  }
+  return { valid, issues };
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------- genesis ---------- */
+async function initChain() {
+  chain = [];
+  hashesTried = 0;
+  const genesis = makeBlock(0, {
+    certId: 'GENESIS',
+    student: '—',
+    course: 'BlockCert genesis block',
+    issuer: 'network',
+    grade: '—'
+  }, GENESIS_PREV);
+  await mine(genesis);
+  chain.push(genesis);
+  backup = JSON.parse(JSON.stringify(chain));
+  renderChain();
+}
+
+/* ---------- issue certificate ---------- */
+$('issueForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  busy = true;
+  $('mineBtn').disabled = true;
+  clearBanner();
+
+  const data = {
+    certId: $('certId').value.trim(),
+    student: $('student').value.trim(),
+    course: $('course').value.trim(),
+    issuer: $('issuer').value.trim(),
+    grade: $('grade').value.trim()
+  };
+
+  // duplicate check — a ledger should not hold the same certificate twice
+  if (chain.some(b => b.data.certId.toLowerCase() === data.certId.toLowerCase())) {
+    banner('bad', `⛔ Certificate <strong>${esc(data.certId)}</strong> already exists on the chain. Duplicate records are rejected.`);
+    busy = false; $('mineBtn').disabled = false; return;
+  }
+
+  const prev = chain[chain.length - 1];
+  const block = makeBlock(chain.length, data, prev.hash);
+
+  // temporary "mining" card on top of the chain
+  const box = $('chain');
+  const ph = document.createElement('div');
+  ph.className = 'block mining';
+  ph.id = 'miningCard';
+  ph.innerHTML = `
+    <div class="b-head">
+      <span class="b-idx">#${block.index}</span>
+      <span class="b-title">Mining certificate ${esc(data.certId)}…</span>
+      <span class="badge mine" id="miningBadge">proof-of-work</span>
+    </div>
+    <div class="hashline">
+      <span class="k">nonce</span><span class="v" id="mpNonce">0</span>
+      <span class="k">tries</span><span class="v" id="mpTries">0</span>
+      <span class="k">hash</span><span class="v h" id="mpHash">computing…</span>
+    </div>`;
+  box.insertBefore(ph, box.firstChild);
+
+  const t0 = performance.now();
+  let tries = 0;
+  await mine(block, (tried, nonce, h) => {
+    tries = tried;
+    const n = $('mpNonce'), tr = $('mpTries'), hh = $('mpHash');
+    if (n) n.textContent = nonce.toLocaleString();
+    if (tr) tr.textContent = tried.toLocaleString();
+    if (hh) hh.textContent = h;
+  });
+  const ms = Math.round(performance.now() - t0);
+
+  const card = $('miningCard');
+  if (card) card.remove();
+
+  chain.push(block);
+  backup = JSON.parse(JSON.stringify(chain));
+  renderChain();
+  banner('ok', `✅ Block #${block.index} mined in <strong>${ms} ms</strong> after <strong>${tries.toLocaleString()} hash attempts</strong>.<br>
+    Certificate <strong>${esc(block.data.certId)}</strong> is now permanently recorded with hash
+    <code>${block.hash.slice(0, 24)}…</code>`);
+
+  e.target.reset();
+  busy = false;
+  $('mineBtn').disabled = false;
+});
+
+/* ---------- verify a certificate ---------- */
+$('verifyCertBtn').addEventListener('click', () => {
+  const id = $('q').value.trim().toLowerCase();
+  const out = $('verifyResult');
+  if (!id) { out.innerHTML = ''; return; }
+
+  const { valid } = validateChain();
+  const block = chain.find(b => b.data.certId.toLowerCase() === id);
+  const idx = block ? chain.indexOf(block) : -1;
+
+  if (!block) {
+    out.innerHTML = `<div class="vcard bad">
+      <div class="t">❌ Certificate not found on the ledger</div>
+      <div class="m">No block contains ID "${esc(id)}". This certificate is <strong>not authentic</strong>
+      (or was never issued).</div></div>`;
+    return;
+  }
+  if (!valid) {
+    const bSelf = computeHash(block) === block.hash;
+    out.innerHTML = `<div class="vcard bad">
+      <div class="t">⚠ Found in block #${block.index}, but the chain is corrupted</div>
+      <div class="m">This block's own hash ${bSelf ? 'matches' : '<strong>does not match</strong>'} its data, and the
+      ledger fails global validation. A record that cannot be proven against an intact chain
+      <strong>cannot be trusted</strong> — this is exactly how tampering gets caught.<br><br>
+      hash: ${block.hash}</div></div>`;
+    return;
+  }
+  out.innerHTML = `<div class="vcard good">
+    <div class="t">✅ Certificate is AUTHENTIC</div>
+    <div class="m">
+      Student: <strong>${esc(block.data.student)}</strong><br>
+      Course: ${esc(block.data.course)}<br>
+      Issuer: ${esc(block.data.issuer)} &nbsp;|&nbsp; Grade: ${esc(block.data.grade)}<br>
+      Recorded in block #${block.index} of ${chain.length}<br>
+      hash: ${block.hash}
+    </div></div>`;
+});
+
+/* ---------- lab buttons ---------- */
+$('validateBtn').addEventListener('click', () => {
+  const { valid, issues } = validateChain();
+  renderChain();
+  if (valid) {
+    banner('ok', `✅ <strong>Chain valid.</strong> All ${chain.length} blocks re-hashed successfully: every stored hash
+      matches its data, every prevHash link is intact and every block satisfies Proof‑of‑Work (leading
+      <code>${TARGET}</code>).`);
+  } else {
+    banner('bad', `⛔ <strong>Chain invalid — ${issues.length} problem(s) found.</strong><br>` +
+      issues.map(i => '• ' + esc(i)).join('<br>'));
+  }
+});
+
+$('tamperBtn').addEventListener('click', () => {
+  const targets = chain.filter(b => b.index > 0);
+  if (!targets.length) {
+    banner('info', 'Add at least one certificate block first, then try tampering with it.');
+    return;
+  }
+  const victim = targets[0];               // oldest certificate block
+  victim.data.student = 'HACKED — Forged Name';
+  victim.data.grade = 'A+++';
+  renderChain();
+  const { issues } = validateChain();
+  banner('bad', `<strong>💥 Tampering injected into block #${victim.index}.</strong>
+    We changed the student name and grade without re-mining.<br>
+    ${issues.slice(0, 3).map(i => '• ' + esc(i)).join('<br>')}<br>
+    <em>The attacker cannot fix this without re-mining block #${victim.index} <strong>and every block after it</strong>,
+    which is why a blockchain is effectively immutable.</em>`);
+});
+
+$('restoreBtn').addEventListener('click', () => {
+  if (!backup) return;
+  chain = JSON.parse(JSON.stringify(backup));
+  renderChain();
+  banner('ok', '↩ Chain restored from the last known-good backup. Validation passes again.');
+});
+
+$('resetBtn').addEventListener('click', async () => {
+  if (busy) return;
+  busy = true;
+  $('mineBtn').disabled = true;
+  clearBanner();
+  $('verifyResult').innerHTML = '';
+  await initChain();
+  busy = false;
+  $('mineBtn').disabled = false;
+  banner('info', '⟲ New genesis block mined — a fresh chain has been created.');
+});
+
+/* ---------- boot ---------- */
+$('diffHint').textContent = TARGET;
+initChain().then(() => {
+  // seed demo certificates so the page is never empty during a demo
+  const seeds = [
+    { certId: 'CERT-1001', student: 'Aarav Sharma', course: 'B.Tech CSE — Blockchain Lab', issuer: 'Poornima University', grade: 'A+' },
+    { certId: 'CERT-1002', student: 'Isha Verma', course: 'B.Tech CSE — Blockchain Lab', issuer: 'Poornima University', grade: 'A' }
+  ];
+  (async () => {
+    for (const s of seeds) {
+      const prev = chain[chain.length - 1];
+      const b = makeBlock(chain.length, s, prev.hash);
+      await mine(b);
+      chain.push(b);
+    }
+    backup = JSON.parse(JSON.stringify(chain));
+    renderChain();
+    banner('info', `Demo ledger ready — ${chain.length} blocks. Certificate IDs <code>CERT-1001</code> and
+      <code>CERT-1002</code> are on-chain: try verifying them, then hit <strong>💥 Tamper</strong> to see immutability.`);
+  })();
+});
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c439f06e52c1b3',t:'MTc5NzY2MDQzOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c439f06e52c1b3',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
